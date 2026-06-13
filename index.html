@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fedora AI Terminal Interface</title>
+    <style>
+        :root {
+            --bg-color: #1a1b26; /* Fedora Dark Theme equivalent */
+            --term-bg: #16161e;
+            --text-color: #c0caf5;
+            --prompt-color: #7aa2f7;
+            --cmd-color: #9ece6a;
+            --accent-color: #bb9af7;
+            --font-family: 'Courier New', Courier, monospace;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-family);
+            margin: 0;
+            padding: 20px;
+            height: 100vh;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal-window {
+            background-color: var(--term-bg);
+            border-radius: 8px;
+            border: 1px solid #414868;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .header {
+            background-color: #24283b;
+            padding: 10px 15px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid #414868;
+        }
+
+        .dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .red { background-color: #f7768e; }
+        .yellow { background-color: #e0af68; }
+        .green { background-color: #9ece6a; }
+
+        .title {
+            margin-left: 15px;
+            font-size: 0.9rem;
+            color: #787c99;
+        }
+
+        .output-area {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            line-height: 1.5;
+        }
+
+        .input-line {
+            display: flex;
+            padding: 0 20px 20px 20px;
+            gap: 10px;
+        }
+
+        .prompt {
+            color: var(--prompt-color);
+            font-weight: bold;
+        }
+
+        .user-cmd {
+            color: var(--cmd-color);
+        }
+
+        input[type="text"] {
+            background: transparent;
+            border: none;
+            color: var(--text-color);
+            font-family: var(--font-family);
+            font-size: 1rem;
+            width: 100%;
+            outline: none;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--term-bg); }
+        ::-webkit-scrollbar-thumb { background: #414868; border-radius: 4px; }
+        
+        .ai-response {
+            color: #a9b1d6;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 18px;
+            background-color: var(--prompt-color);
+            animation: blink 1s infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="terminal-window">
+        <div class="header">
+            <div class="dots">
+                <div class="dot red"></div>
+                <div class="dot yellow"></div>
+                <div class="dot green"></div>
+            </div>
+            <div class="title">fedora-user@ai-center:~/llm-terminal</div>
+        </div>
+        
+        <div class="output-area" id="output">
+            <div>Welcome to Fedora AI Center Terminal v1.0</div>
+            <div>System initialized. Model loading... [OK]</div>
+            <br>
+            <div><span class="prompt">[fedora-user@ai-center ~]$</span> <span class="user-cmd">system status</span></div>
+            <div class="ai-response">GPU: Active | VRAM: 24GB / 24GB<br>Model: Fed-Llama-3-8B-Instruct<br>Status: Ready.</div>
+            <br>
+        </div>
+
+        <div class="input-line">
+            <span class="prompt">[fedora-user@ai-center ~]$</span>
+            <input type="text" id="userInput" autofocus autocomplete="off" placeholder="Enter command or query...">
+        </div>
+    </div>
+
+    <script>
+        const outputDiv = document.getElementById('output');
+        const inputField = document.getElementById('userInput');
+
+        // Mock response generator
+        function getMockResponse(input) {
+            const responses = {
+                "hello": "Greetings. I am the local AI instance. How can I assist with your computing tasks?",
+                "status": "System Online.\nMemory Usage: 45%\nTemperature: 42C\nConnection: Secure (TLS 1.3)",
+                "help": "Available commands:\n- analyze <file>: Process log files\n- train: Start fine-tuning routine\n- clear: Clear terminal\n- exit: Shutdown session",
+                "clear": "CLEAR_COMMAND",
+                "exit": "Initiating shutdown sequence..."
+            };
+
+            // Default fallback
+            return "Processing: \"" + input + "\"...\n\n[Simulated Output]: \nBased on local kernel logs, the request has been parsed. \nTo execute actual AI inference, please ensure the backend daemon (e.g., ollama or vllm) is running on port 11434.";
+        }
+
+        inputField.addEventListener('keydown', async function(e) {
+            if (e.key === 'Enter') {
+                const command = inputField.value.trim();
+                if (!command) return;
+
+                // Add user command to history
+                addLineToOutput(`<span class="prompt">[fedora-user@ai-center ~]$</span> <span class="user-cmd">${command}</span>`);
+                
+                inputField.value = '';
+                window.scrollTo(0, document.body.scrollHeight);
+
+                if (command.toLowerCase() === 'clear') {
+                    outputDiv.innerHTML = '';
+                    return;
+                }
+
+                if (command.toLowerCase() === 'exit') {
+                    addLineToOutput("Session terminated.");
+                    setTimeout(() => {
+                        document.body.style.filter = "grayscale(100%)";
+                        document.querySelector('.input-line').style.display = 'none';
+                    }, 1000);
+                    return;
+                }
+
+                // Simulate "Thinking" delay
+                const thinkingDiv = document.createElement('div');
+                thinkingDiv.className = 'ai-response';
+                thinkingDiv.textContent = 'Thinking...';
+                outputDiv.appendChild(thinkingDiv);
+                window.scrollTo(0, document.body.scrollHeight);
+
+                await new Promise(r => setTimeout(r, 600)); // Fake delay
+                
+                if (thinkingDiv.parentNode) {
+                    outputDiv.removeChild(thinkingDiv);
+                }
+
+                const response = getMockResponse(command);
+                if (response === "CLEAR_COMMAND") {
+                     outputDiv.innerHTML = '';
+                } else {
+                    typeWriterEffect(response);
+                }
+            }
+        });
+
+        function addLineToOutput(html) {
+            const div = document.createElement('div');
+            div.innerHTML = html;
+            outputDiv.appendChild(div);
+            outputDiv.scrollTop = outputDiv.scrollHeight;
+        }
+
+        function typeWriterEffect(text) {
+            const div = document.createElement('div');
+            div.className = 'ai-response';
+            outputDiv.appendChild(div);
+            
+            let i = 0;
+            const speed = 10; 
+
+            function type() {
+                if (i < text.length) {
+                    div.textContent += text.charAt(i);
+                    i++;
+                    outputDiv.scrollTop = outputDiv.scrollHeight;
+                    setTimeout(type, speed);
+                } else {
+                    // Add cursor at end
+                    const cursor = document.createElement('span');
+                    cursor.className = 'cursor';
+                    div.appendChild(cursor);
+                }
+            }
+            type();
+        }
+        
+        // Keep focus on input
+        document.addEventListener('click', () => {
+            inputField.focus();
+        });
+    </script>
+</body>
+</html>
